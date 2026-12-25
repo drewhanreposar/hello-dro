@@ -1,0 +1,47 @@
+name: Build iPhone app
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Make the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build without signing
+        run: |
+          xcodebuild -version
+          xcodebuild build \
+            -project HelloDro.xcodeproj \
+            -scheme HelloDro \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+
+      - name: Pack the .ipa
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/HelloDro.app Payload/
+          zip -qry HelloDro.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HelloDro
+          path: HelloDro.ipa
+          if-no-files-found: error
